@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.3.0 (fork: SamPhoenix91)
+
+- **Protocol 3.4.** The tested SmartSpin only answers on Tuya protocol 3.4
+  (3.5 returns error 914).
+- **Live updates.** One persistent local connection receives pushes instead of
+  polling, so short-lived flags and push-only data points are no longer missed.
+  Reconnects automatically with backoff.
+- **Correct data-point map** from the box's Tuya schema: DP 21 is the
+  notification bitmap (bit 0 = waste drawer full), DP 22 the fault bitmap
+  (optional; absent when there is no fault), DP 102 the last visit
+  (u16 seconds + u16 grams).
+- **New sensors:** Drawer full, Cat in box, Cleaning, Lid removed (E2) and
+  Error binary sensors; local Cat weight, Visit duration and Last visit; a
+  diagnostic Raw data points sensor.
+- **Controls:** Child lock, Auto clean and Display switches, Clean delay
+  (1–60 min), Clean now (refused while a cat is in the box, during a clean, on
+  an error, or when the drawer is full), and Mark drawer emptied.
+- The local poll-interval option is kept for compatibility but no longer used.
+- One-shot status reads keep the single-attempt, no-retry connection behaviour.
+- Helper scripts in `tools/`: `get_local_key.py` (step-by-step key retrieval
+  with real error messages), `smartspin_probe.py` (schema dump and live
+  data-point logger) and `test_listener.py` (live test without HA).
+
 ## 0.2.1
 
 - Fix local, reconfiguration, and Companion setup forms failing to render in

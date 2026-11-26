@@ -200,10 +200,14 @@ async def test_cloud_lifecycle_local_independence_and_unload(
     assert e.runtime_data.last_update_success
     assert e.runtime_data.cloud_coordinator.last_update_success is not cloud_failure
     states = hass.states.async_all("sensor")
-    assert len(states) == 10
+    # 6 upstream local + raw data points + 3 local visit sensors + 4 cloud sensors
+    assert len(states) == 14
     assert sum(s.state == "unavailable" for s in states) == (4 if cloud_failure else 0)
     if not cloud_failure:
-        weights = [s for s in states if s.attributes.get("device_class") == "weight"]
+        weights = [
+            s for s in states
+            if s.attributes.get("device_class") == "weight" and "last_visit_weight" in s.entity_id
+        ]
         assert len(weights) == 1 and weights[0].state == "3.85"
         assert weights[0].attributes["unit_of_measurement"] == "kg"
         assert any(s.attributes.get("recent_visits") for s in states)

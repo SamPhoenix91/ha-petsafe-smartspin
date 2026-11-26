@@ -118,6 +118,59 @@
       },
       "cloud_last_checked": {
         "name": "Cloud last checked"
+      },
+      "raw_dps": {
+        "name": "Raw data points"
+      },
+      "cat_weight": {
+        "name": "Cat weight"
+      },
+      "visit_duration": {
+        "name": "Visit duration"
+      },
+      "visit_time": {
+        "name": "Last visit (local)"
+      }
+    },
+    "binary_sensor": {
+      "drawer_full": {
+        "name": "Drawer full"
+      },
+      "cat_present": {
+        "name": "Cat in box"
+      },
+      "cleaning": {
+        "name": "Cleaning"
+      },
+      "error": {
+        "name": "Error"
+      },
+      "lid_removed": {
+        "name": "Lid removed"
+      }
+    },
+    "button": {
+      "drawer_emptied": {
+        "name": "Mark drawer emptied"
+      },
+      "clean_now": {
+        "name": "Clean now"
+      }
+    },
+    "switch": {
+      "child_lock": {
+        "name": "Child lock"
+      },
+      "auto_clean": {
+        "name": "Auto clean"
+      },
+      "display": {
+        "name": "Display"
+      }
+    },
+    "number": {
+      "clean_delay": {
+        "name": "Clean delay"
       }
     }
   }

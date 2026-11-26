@@ -2,20 +2,24 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from homeassistant.components.sensor import (
+    RestoreSensor,
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
+    SensorStateClass,
 )
 from homeassistant.const import UnitOfMass, UnitOfTime
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity import DeviceInfo, EntityCategory
+from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import SmartSpinConfigEntry
-from .const import DOMAIN
 from .coordinator import SmartSpinCoordinator
+from .entity import device_info
 
 DESCRIPTIONS = (
     SensorEntityDescription(key="status", translation_key="status"),
@@ -28,6 +32,34 @@ DESCRIPTIONS = (
         translation_key="last_seen",
         device_class=SensorDeviceClass.TIMESTAMP,
     ),
+)
+
+# Local, from DP 102 pushed after each visit; restored across restarts.
+VISIT_DESCRIPTIONS = (
+    SensorEntityDescription(
+        key="cat_weight",
+        translation_key="cat_weight",
+        device_class=SensorDeviceClass.WEIGHT,
+        native_unit_of_measurement=UnitOfMass.KILOGRAMS,
+        suggested_display_precision=2,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    SensorEntityDescription(
+        key="visit_duration",
+        translation_key="visit_duration",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    SensorEntityDescription(
+        key="visit_time", translation_key="visit_time", device_class=SensorDeviceClass.TIMESTAMP
+    ),
+)
+
+RAW_DESCRIPTION = SensorEntityDescription(
+    key="raw_dps",
+    translation_key="raw_dps",
+    entity_category=EntityCategory.DIAGNOSTIC,
 )
 
 
@@ -65,6 +97,10 @@ async def async_setup_entry(
     async_add_entities(
         SmartSpinSensor(entry.runtime_data, description) for description in DESCRIPTIONS
     )
+    async_add_entities([SmartSpinRawSensor(entry.runtime_data, RAW_DESCRIPTION)])
+    async_add_entities(
+        SmartSpinVisitSensor(entry.runtime_data, description) for description in VISIT_DESCRIPTIONS
+    )
     if entry.runtime_data.cloud_coordinator is not None:
         async_add_entities(
             SmartSpinCloudSensor(entry.runtime_data.cloud_coordinator, description)
@@ -83,18 +119,63 @@ class SmartSpinSensor(CoordinatorEntity[SmartSpinCoordinator], SensorEntity):
         super().__init__(coordinator)
         self.entity_description = description
         self._attr_unique_id = f"{coordinator.device_id}_{description.key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, coordinator.device_id)},
-            name="ScoopFree SmartSpin",
-            manufacturer="PetSafe",
-            model="ScoopFree SmartSpin",
-        )
+        self._attr_device_info = device_info(coordinator.device_id)
 
     @property
     def native_value(self):
         if not self.coordinator.last_update_success or self.coordinator.data is None:
             return None
         return getattr(self.coordinator.data, self.entity_description.key)
+
+
+class SmartSpinVisitSensor(SmartSpinSensor, RestoreSensor):
+    """Last visit's weight/duration/time; keeps the last value when nothing new arrives."""
+
+    _restored = None
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if (last := await self.async_get_last_sensor_data()) is not None:
+            value = last.native_value
+            if self.entity_description.key == "visit_time" and isinstance(value, str):
+                try:
+                    value = datetime.fromisoformat(value)
+                except ValueError:
+                    value = None
+            self._restored = value
+
+    @property
+    def native_value(self):
+        data = self.coordinator.data
+        value = getattr(data, self.entity_description.key, None) if data else None
+        if value is not None:
+            self._restored = value
+        return self._restored
+
+    @property
+    def available(self) -> bool:
+        return self._restored is not None or super().available
+
+
+class SmartSpinRawSensor(SmartSpinSensor):
+    """Every data point as compact text, so HA history shows what changes live."""
+
+    @property
+    def native_value(self):
+        if not self.coordinator.last_update_success or self.coordinator.data is None:
+            return None
+        dps = self.coordinator.data.raw_dps
+        # Motor current (101) changes constantly while cleaning; keep it out of the state.
+        text = " ".join(
+            f"{k}={dps[k]}" for k in sorted(dps, key=lambda k: (len(k), k)) if k != "101"
+        )
+        return text[:255]
+
+    @property
+    def extra_state_attributes(self):
+        if not self.coordinator.last_update_success or self.coordinator.data is None:
+            return None
+        return {f"dp_{k}": v for k, v in self.coordinator.data.raw_dps.items()}
 
 
 class SmartSpinCloudSensor(SmartSpinSensor):

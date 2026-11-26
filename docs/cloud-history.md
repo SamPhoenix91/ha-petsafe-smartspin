@@ -12,7 +12,8 @@ or change how your box works in Companion.
 2. Prepare your [private Companion application profile](application-profile.md).
 3. Open **Settings → Devices & services → PetSafe SmartSpin**.
 4. Open **Configure / Options**, enable **Companion cloud visit history**, and
-   submit. The local polling interval only affects local sensors.
+   submit. (Local sensors are push-based in this fork, so the local polling
+   interval option has no effect.)
 5. Enter your Companion email/password, country code, region, and profile JSON.
 6. Read and accept the storage notice, then submit.
 

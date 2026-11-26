@@ -281,7 +281,9 @@ async def test_entry_setup_unload_reload(core_hass):
     ):
         assert await async_setup_entry(core_hass, entry)
     assert isinstance(entry.runtime_data, SmartSpinCoordinator)
-    assert entry.runtime_data.update_interval.total_seconds() == 15
+    # Push-based: no polling interval; the live listener is started after setup.
+    assert entry.runtime_data.update_interval is None
+    assert entry.runtime_data._listener.started
     forward.assert_awaited_once()
     with patch.object(
         core_hass.config_entries,
@@ -403,7 +405,7 @@ def test_status_only_transport_and_close(failure):
     assert factory.call_args.kwargs == {
         "address": LOCAL["host"],
         "local_key": LOCAL["local_key"],
-        "version": 3.5,
+        "version": 3.4,
         "connection_timeout": 5,
         "connection_retry_limit": 0,
         "persist": False,
@@ -467,9 +469,11 @@ async def test_real_sensor_platform_lifecycle(core_hass):
             assert await async_setup_entry(core_hass, entry)
         await core_hass.async_block_till_done()
     states = core_hass.states.async_all("sensor")
-    assert len(states) == 6
+    # 6 upstream sensors + raw data points + cat weight, visit duration, last visit
+    assert len(states) == 10
     assert all(state.state != "unavailable" for state in states)
-    assert len(entry.runtime_data._listeners) == 6
+    # Coordinator entities: 10 sensors, 5 binary sensors, 3 switches, 1 number
+    assert len(entry.runtime_data._listeners) == 19
     assert await async_unload_entry(core_hass, entry)
     await core_hass.async_block_till_done()
     assert len(entry.runtime_data._listeners) == 0

@@ -25,3 +25,6 @@ app-profile.json
 *.ipa
 *.bmp
 config/
+# SmartSpin probe output (device-specific)
+probe-*.json
+probe-*.csv

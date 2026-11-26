@@ -1,4 +1,4 @@
-"""Experimental, read-only PetSafe SmartSpin integration."""
+"""Experimental PetSafe SmartSpin integration (local, protocol 3.4)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from .const import CONF_CLOUD_HISTORY, DOMAIN
 from .coordinator import SmartSpinCoordinator
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-PLATFORMS = [Platform.SENSOR]
+PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SWITCH, Platform.NUMBER]
 type SmartSpinConfigEntry = ConfigEntry[SmartSpinCoordinator]
 
 
@@ -28,6 +28,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: SmartSpinConfigEntry) ->
         await coordinator.cloud_coordinator.async_refresh()
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # Live updates: keep one persistent local connection and listen for pushes.
+    coordinator.start_listener()
+    entry.async_on_unload(coordinator.async_stop_listener)
     return True
 
 

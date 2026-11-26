@@ -34,3 +34,36 @@ def event_loop_debug_enabled(request):
     ) or []:
         fixturedef.func = lambda *args, **kwargs: None
     yield
+
+
+class _OfflineListener:
+    """Stand-in for the live LocalListener so tests never open real sockets."""
+
+    instances: list = []
+
+    def __init__(self, *args, **kwargs):
+        self.args, self.kwargs, self.sent = args, kwargs, []
+        self.connected = True
+        self.started = self.stopped = False
+        _OfflineListener.instances.append(self)
+
+    def start(self):
+        self.started = True
+
+    def stop(self):
+        self.stopped = True
+
+    def join(self, timeout=None):
+        return None
+
+    def send(self, dp, value):
+        self.sent.append((dp, value))
+
+
+@pytest.fixture(autouse=True)
+def offline_listener(monkeypatch):
+    _OfflineListener.instances = []
+    monkeypatch.setattr(
+        "custom_components.petsafe_smartspin.coordinator.LocalListener", _OfflineListener
+    )
+    return _OfflineListener
